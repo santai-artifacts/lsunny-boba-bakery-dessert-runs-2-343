@@ -325,6 +325,7 @@ const VISITED = [
   { name:'Matto Espresso',          addr:'299 Broadway',   cat:'Italian Espresso Bar',           lat:40.7136, lng:-74.0071, walk:9,  note:'Italian espresso bar with European vibes, baked goods & sandwiches. 11 Manhattan locations.' },
   { name:'Sawada Coffee',           addr:'33 Cortlandt Alley', cat:'Japanese Specialty Coffee', lat:40.7186, lng:-74.0011, walk:1,  note:'Hidden gem by world-champion barista Hiroshi Sawada. Try the Military Latte — matcha + espresso.' },
   { name:'Joe & The Juice',         addr:'67 Spring St',   cat:'Juice Bar · Coffee',             lat:40.7226, lng:-74.0003, walk:5,  note:'Danish juice bar concept with energetic vibes. Fresh-pressed juices, shots & specialty coffees.' },
+  { name:'Chicha San Chen',         addr:'72-74 Bayard St', cat:'Taiwanese Bubble Tea',          lat:40.7171, lng:-73.9993, walk:8,  note:'First NYC outpost. Factory-style bubble tea with free tastings every 30 min & proprietary teapresso machines.' },
 ];
 
 const RECS = [
@@ -336,7 +337,6 @@ const RECS = [
   { name:'Kung Fu Tea',             addr:'59 Mott St',     cat:'Bubble Tea',                     lat:40.7163, lng:-73.9984, walk:5,  note:'Popular bubble tea chain with fresh-brewed teas, creamy milk teas & fruit teas. Quick & consistent.' },
   { name:'Chinatown Ice Cream Factory', addr:'65 Bayard St', cat:'Ice Cream · Frozen Yogurt',    lat:40.7170, lng:-73.9975, walk:7,  note:'Family-owned since 1978. Unique flavors — black sesame, matcha, lychee, durian. Nearly 50 years of lines.' },
   { name:'Vivi Bubble Tea',         addr:'49 Bayard St',   cat:'Taiwanese Bubble Tea',           lat:40.7167, lng:-73.9975, walk:6,  note:'20+ locations across NYC. Imported Taiwan ingredients. Try their flavor teas, slushies & takoyaki.' },
-  { name:'Chicha San Chen',         addr:'72-74 Bayard St', cat:'Taiwanese Bubble Tea',          lat:40.7171, lng:-73.9993, walk:8,  note:'First NYC outpost. Factory-style bubble tea with free tastings every 30 min & proprietary teapresso machines.' },
   { name:'Yaya Tea Garden',         addr:'51 Chrystie St', cat:'Bubble Tea · Onigiri',          lat:40.7156, lng:-73.9947, walk:10, note:'First NYC spot with bubble tea & handmade onigiri under one roof. Fresh-brewed daily, customizable flavors.' },
   { name:'Icy Melon',               addr:'49 Mott St',     cat:'Dessert · Tea Cafe',             lat:40.7160, lng:-73.9980, walk:5,  note:'Fresh mango & milk tea crepes, fruit bowls & innovative icy desserts. Beautiful presentation.' },
 ];
@@ -365,8 +365,8 @@ function addAll() {
 }
 addAll();
 
-document.getElementById('cnt-visited').textContent = VISITED.length;
-document.getElementById('cnt-recs').textContent    = RECS.length + " new";
+document.getElementById('cnt-visited').textContent = VISITED.length + 1;
+document.getElementById('cnt-recs').textContent    = RECS.length;
 
 /* ─── Filter ─── */
 function setFilter(f, btn) {
