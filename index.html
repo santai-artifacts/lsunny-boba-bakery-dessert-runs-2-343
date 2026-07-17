@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Team Food Map — NYC</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0b0e1a;
+      color: #e2e8f0;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── HEADER ── */
+    header {
+      flex-shrink: 0;
+      padding: 12px 20px;
+      background: rgba(11, 14, 26, 0.97);
+      border-bottom: 1px solid #1a2035;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      z-index: 1200;
+      backdrop-filter: blur(12px);
+    }
+
+    .header-brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .brand-text h1 { font-size: 15px; font-weight: 700; color: #f1f5f9; letter-spacing: -0.3px; }
+    .brand-text p  { font-size: 11px; color: #64748b; margin-top: 1px; }
+
+    .filters {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1.5px solid transparent;
+      background: #111827;
+      color: #94a3b8;
+      font-family: 'Inter', sans-serif;
+      transition: all 0.18s;
+      user-select: none;
+    }
+    .chip:hover { border-color: #334155; color: #e2e8f0; }
+    .chip-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .chip.all.active        { border-color: #6366f1; color: #a5b4fc; background: rgba(99,102,241,0.12); }
+    .chip.visited.active    { border-color: #06b6d4; color: #67e8f9; background: rgba(6,182,212,0.12); }
+    .chip.nearby.active     { border-color: #f97316; color: #fdba74; background: rgba(249,115,22,0.12); }
+
+    /* ── MAP ── */
+    #map { flex: 1; width: 100%; }
+
+    /* ── LEGEND (bottom-left) ── */
+    .map-legend {
+      position: absolute;
+      bottom: 28px; left: 16px;
+      background: rgba(9, 12, 24, 0.92);
+      border: 1px solid #1a2035;
+      border-radius: 14px;
+      padding: 14px 16px;
+      z-index: 1000;
+      backdrop-filter: blur(16px);
+      min-width: 210px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+    .legend-title {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1.2px; color: #475569; margin-bottom: 12px;
+    }
+    .legend-row {
+      display: flex; align-items: center;
+      gap: 10px; margin-bottom: 9px; font-size: 12.5px; color: #94a3b8;
+    }
+    .legend-row:last-child { margin-bottom: 0; }
+    .leg-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+    .leg-dot.office  { background: #fbbf24; box-shadow: 0 0 0 3px rgba(251,191,36,0.25); }
+    .leg-dot.visited { background: #22d3ee; box-shadow: 0 0 0 3px rgba(34,211,238,0.2); }
+    .leg-dot.nearby  { background: #fb923c; box-shadow: 0 0 0 3px rgba(251,146,60,0.2); }
+    .leg-dash { width: 22px; height: 0; border-top: 2px dashed #334155; flex-shrink: 0; }
+
+    /* ── STATS (top-right) ── */
+    .stats-panel {
+      position: absolute;
+      top: 80px; right: 16px;
+      background: rgba(9, 12, 24, 0.92);
+      border: 1px solid #1a2035;
+      border-radius: 14px;
+      padding: 14px 16px;
+      z-index: 1000;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+    .stat {
+      display: flex; justify-content: space-between;
+      align-items: center; gap: 24px;
+      margin-bottom: 8px;
+    }
+    .stat:last-child { margin-bottom: 0; }
+    .stat-label { font-size: 11px; color: #64748b; }
+    .stat-val   { font-size: 18px; font-weight: 800; letter-spacing: -1px; }
+    .stat-val.v { color: #22d3ee; }
+    .stat-val.r { color: #fb923c; }
+
+    /* ── LEAFLET POPUP OVERRIDES ── */
+    .leaflet-popup-content-wrapper {
+      background: #0d1120 !important;
+      border: 1px solid #1e2a45 !important;
+      border-radius: 14px !important;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6) !important;
+      padding: 0 !important;
+    }
+    .leaflet-popup-content { margin: 0 !important; width: auto !important; }
+    .leaflet-popup-tip-container { margin-top: -1px; }
+    .leaflet-popup-tip { background: #0d1120 !important; }
+    .leaflet-popup-close-button { color: #475569 !important; top: 10px !important; right: 12px !important; font-size: 18px !important; }
+    .leaflet-popup-close-button:hover { color: #94a3b8 !important; }
+
+    .popup-wrap { padding: 16px 18px 14px; min-width: 220px; max-width: 280px; }
+    .popup-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 999px;
+      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;
+      margin-bottom: 9px;
+    }
+    .popup-badge.visited    { background: rgba(6,182,212,0.15); color: #22d3ee; border: 1px solid rgba(34,211,238,0.25); }
+    .popup-badge.nearby     { background: rgba(249,115,22,0.15); color: #fb923c; border: 1px solid rgba(251,146,60,0.25); }
+    .popup-badge.office     { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(251,191,36,0.25); }
+    .popup-name    { font-size: 15px; font-weight: 700; color: #f1f5f9; line-height: 1.3; margin-bottom: 4px; }
+    .popup-address { font-size: 11.5px; color: #64748b; margin-bottom: 5px; }
+    .popup-cat     { font-size: 11px; color: #94a3b8; }
+    .popup-note    { font-size: 12px; color: #94a3b8; margin-top: 10px; padding-top: 10px; border-top: 1px solid #1a2035; line-height: 1.55; }
+    .popup-walk {
+      display: inline-flex; align-items: center; gap: 4px;
+      margin-top: 8px; padding: 3px 9px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 600;
+      background: rgba(99,102,241,0.12); color: #a5b4fc; border: 1px solid rgba(165,180,252,0.2);
+    }
+    .popup-walk.far { background: rgba(100,116,139,0.12); color: #94a3b8; border-color: rgba(100,116,139,0.2); }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      header { flex-wrap: wrap; padding: 10px 14px; }
+      .brand-text h1 { font-size: 14px; }
+      .filters { flex-wrap: wrap; gap: 5px; }
+      .chip { padding: 5px 11px; font-size: 11px; }
+      .stats-panel { top: auto; bottom: 180px; right: 12px; }
+      .map-legend { bottom: 28px; left: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-brand">
+    <div class="brand-icon">🗺️</div>
+    <div class="brand-text">
+      <h1>Team Food Map — NYC</h1>
+      <p>377 Broadway, Tribeca · All spots our team has hit</p>
+    </div>
+  </div>
+  <div class="filters">
+    <button class="chip all active"    onclick="setFilter('all',this)">
+      <span class="chip-dot" style="background:#6366f1"></span>All
+    </button>
+    <button class="chip visited"       onclick="setFilter('visited',this)">
+      <span class="chip-dot" style="background:#22d3ee"></span>Team Visited
+    </button>
+    <button class="chip nearby"        onclick="setFilter('nearby',this)">
+      <span class="chip-dot" style="background:#fb923c"></span>Recommendations
+    </button>
+  </div>
+</header>
+
+<div id="map"></div>
+
+<!-- Legend -->
+<div class="map-legend">
+  <div class="legend-title">Map Legend</div>
+  <div class="legend-row"><div class="leg-dot office"></div> Office (377 Broadway)</div>
+  <div class="legend-row"><div class="leg-dot visited"></div> Team Visited</div>
+  <div class="legend-row"><div class="leg-dot nearby"></div> Recommendation</div>
+  <div class="legend-row"><div class="leg-dash"></div> 20-min walk radius</div>
+</div>
+
+<!-- Stats -->
+<div class="stats-panel">
+  <div class="stat">
+    <span class="stat-label">Places visited</span>
+    <span class="stat-val v" id="cnt-visited">22</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Nearby picks</span>
+    <span class="stat-val r" id="cnt-recs">6</span>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ─── Map init ─── */
+const map = L.map('map', {
+  center: [40.7200, -74.0018],
+  zoom: 15,
+  zoomControl: false
+});
+
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>',
+  subdomains: 'abcd', maxZoom: 20
+}).addTo(map);
+
+/* 20-min walk radius (~1350 m at NYC walking pace) */
+L.circle([40.71932, -74.00136], {
+  radius: 1350,
+  color: '#334155',
+  fillColor: '#334155',
+  fillOpacity: 0.06,
+  dashArray: '10 7',
+  weight: 1.8
+}).addTo(map);
+
+/* ─── Icon factories ─── */
+function makeIcon(color, pulse = false) {
+  const glow = pulse
+    ? `box-shadow:0 0 0 5px ${color}40,0 4px 18px rgba(0,0,0,0.55);`
+    : `box-shadow:0 0 0 3px ${color}30,0 3px 12px rgba(0,0,0,0.5);`;
+  return L.divIcon({
+    className: '',
+    html: `<div style="
+      width:28px;height:28px;border-radius:50%;
+      background:${color};border:2.5px solid rgba(255,255,255,0.85);
+      ${glow}transition:transform .15s;
+    "></div>`,
+    iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -18]
+  });
+}
+
+function makeOfficeIcon() {
+  return L.divIcon({
+    className: '',
+    html: `<div style="
+      width:42px;height:42px;border-radius:50%;
+      background:linear-gradient(135deg,#f59e0b,#fbbf24);
+      border:3px solid rgba(255,255,255,0.92);
+      box-shadow:0 0 0 6px rgba(251,191,36,0.22),0 6px 24px rgba(0,0,0,0.55);
+      display:flex;align-items:center;justify-content:center;font-size:20px;
+    ">🏢</div>`,
+    iconSize: [42, 42], iconAnchor: [21, 21], popupAnchor: [0, -26]
+  });
+}
+
+const iconVisited = makeIcon('#22d3ee');
+const iconRec     = makeIcon('#fb923c', true);
+const iconOffice  = makeOfficeIcon();
+
+/* ─── Popup builder ─── */
+function popup(type, name, address, category, note, walk) {
+  const walkHtml = walk !== null
+    ? `<div class="popup-walk ${walk > 20 ? 'far' : ''}">🚶 ${walk <= 20 ? '~'+walk+' min walk' : '~'+walk+' min (further out)'}</div>`
+    : '';
+  return `
+    <div class="popup-wrap">
+      <div class="popup-badge ${type}">${type === 'visited' ? '✦ Team Visited' : type === 'nearby' ? '★ Recommended' : '📍 Office'}</div>
+      <div class="popup-name">${name}</div>
+      <div class="popup-address">${address}</div>
+      <div class="popup-cat">${category}</div>
+      ${walkHtml}
+      ${note ? `<div class="popup-note">${note}</div>` : ''}
+    </div>`;
+}
+
+/* ─── Data ─── */
+const VISITED = [
+  // Cheese Tarts & Pastries
+  { name:'Pinklady Cheese Tart',    addr:'11 Mott St',     cat:'Dessert · Cheese Tart',         lat:40.7152, lng:-73.9991, walk:7,  note:'Hokkaido-style cheese tarts baked fresh — Original, Matcha, Ube, Black Sesame & more.' },
+  { name:'Takahachi Bakery',        addr:'25 Murray St',   cat:'Japanese Bakery',                lat:40.7137, lng:-74.0089, walk:10, note:'Family-owned Tribeca gem with matcha croissants, melon pan, red bean buns & Japanese teas.' },
+  { name:'Chip City',               addr:'298 Bleecker St', cat:'Gourmet Cookies',               lat:40.7329, lng:-74.0028, walk:19, note:'Massive 6 oz cookies in rotating creative flavors. A beloved West Village staple.' },
+  { name:'Ole & Steen',             addr:'873 Broadway',   cat:'Scandinavian Bakery',            lat:40.7373, lng:-73.9898, walk:27, note:'Authentic Danish pastries, sourdough & coffee. Lagkagehuset-style, founded 1991.' },
+  { name:'Fay Da Bakery',           addr:'83 Mott St',     cat:'Chinese Bakery',                 lat:40.7148, lng:-73.9985, walk:7,  note:'Chinatown staple baking on-site. Egg tarts, pineapple buns & fresh bread daily.' },
+  { name:'New Cameron Bakery',      addr:'242 Canal St',   cat:'Cantonese Bakery',               lat:40.7183, lng:-73.9999, walk:2,  note:'20+ years in Chinatown. Egg tarts, sponge cakes & savory buns made fresh.' },
+  { name:'Balthazar Bakery',        addr:'80 Spring St',   cat:'French Bakery',                  lat:40.7240, lng:-73.9974, walk:7,  note:'Legendary SoHo French bakery since 1997. Artisan breads, pastries & sandwiches.' },
+  // Asian Desserts
+  { name:'Mei Lai Wah',             addr:'41 Mott St',     cat:'Chinese Bakery · Dim Sum',       lat:40.7162, lng:-73.9982, walk:5,  note:'Chinatown icon since 1968 — viral roast pork pineapple buns & freshly made dim sum.' },
+  { name:'Taiyaki NYC',             addr:'119 Baxter St',  cat:'Japanese Ice Cream',             lat:40.7159, lng:-74.0004, walk:5,  note:'Fish-shaped taiyaki cones with matcha, hojicha & mango soft serve. Soufflé pancakes on weekends.' },
+  { name:'Spongies Cafe',           addr:'121 Baxter St',  cat:'Café · Sponge Cakes',            lat:40.7161, lng:-74.0006, walk:5,  note:'HK-style sponge cakes in 12+ flavors from $1.50. Cash only. Arrives early — sells out fast.' },
+  // Specialty Cakes
+  { name:'Maman',                   addr:'211 West Broadway', cat:'French Café & Bakery',        lat:40.7175, lng:-74.0086, walk:8,  note:'Charming Tribeca café. Famous macadamia nut cookie, chocolate croissant & quiche.' },
+  { name:'Capy Tres Leches Cake',   addr:'242 E 116th St', cat:'Latin Desserts',                 lat:40.7967, lng:-73.9382, walk:null, note:'East Harlem gem since 1984. Handmade tres leches in 10+ flavors from Grandma Lupita\'s recipe.' },
+  { name:'Bibble & Sip',            addr:'253 W 51st St',  cat:'Boba · Cream Puffs',             lat:40.7625, lng:-73.9843, walk:45, note:'NYC-beloved boba café known for milk tea cream puffs & black sesame mochi donuts.' },
+  // Frozen Treats & Drinks
+  { name:'Mixue',                   addr:'266 Canal St',   cat:'Boba · Ice Cream',               lat:40.7188, lng:-74.0018, walk:2,  note:'Affordable Chinese tea & ice cream chain. Drinks from $2.50–$5.50. Chinatown location.' },
+  { name:'Heytea',                  addr:'128 2nd Ave',    cat:'Bubble Tea · Cheese Tea',        lat:40.7278, lng:-73.9898, walk:20, note:'Premium originator of cheese tea. Fruit teas, creamy lattes & boba. 4000+ locations worldwide.' },
+  // Coffee
+  { name:'Deploy Coffee',           addr:'120 Lafayette St', cat:'Specialty Coffee Cart',        lat:40.7163, lng:-73.9984, walk:5,  note:'Veteran-owned coffee cart. Try The Moab — matcha, double espresso & chocolate.' },
+  { name:'Bluestone Lane Tribeca',  addr:'109 W Broadway', cat:'Australian Coffee',              lat:40.7180, lng:-74.0102, walk:9,  note:'Melbourne-style café with exceptional coffee & Australian-inspired breakfast. 4.7★.' },
+  { name:'La Colombe',              addr:'319 Church St',  cat:'Specialty Coffee',               lat:40.7193, lng:-74.0063, walk:5,  note:'Premium Philly-born roaster in a beautiful Tribeca space. Exceptional espresso.' },
+  { name:'Think Coffee',            addr:'350 Broadway',   cat:'Coffee Shop',                    lat:40.7188, lng:-74.0025, walk:1,  note:'Ethical specialty coffee steps from the office. 10% of proceeds go to local nonprofits.' },
+  { name:'Matto Espresso',          addr:'299 Broadway',   cat:'Italian Espresso Bar',           lat:40.7136, lng:-74.0071, walk:9,  note:'Italian espresso bar with European vibes, baked goods & sandwiches. 11 Manhattan locations.' },
+  { name:'Sawada Coffee',           addr:'33 Cortlandt Alley', cat:'Japanese Specialty Coffee', lat:40.7186, lng:-74.0011, walk:1,  note:'Hidden gem by world-champion barista Hiroshi Sawada. Try the Military Latte — matcha + espresso.' },
+  { name:'Joe & The Juice',         addr:'67 Spring St',   cat:'Juice Bar · Coffee',             lat:40.7226, lng:-74.0003, walk:5,  note:'Danish juice bar concept with energetic vibes. Fresh-pressed juices, shots & specialty coffees.' },
+];
+
+const RECS = [
+  { name:'Grandaisy Bakery',        addr:'250 W Broadway', cat:'Italian Artisan Bakery',         lat:40.7188, lng:-74.0088, walk:8,  note:'Beloved Tribeca artisan bakery with Roman-style pizza, seasonal pastries & artisan loaves.' },
+  { name:'Frenchette Bakery',       addr:'220 Church St',  cat:'French Bakery',                  lat:40.7198, lng:-74.0062, walk:5,  note:'Bright Tribeca French bakery — great seasonal offerings & consistently top-rated on Yelp.' },
+  { name:'Dominique Ansel Bakery',  addr:'189 Spring St',  cat:'Pastry · Dessert',               lat:40.7242, lng:-73.9999, walk:7,  note:'Home of the iconic Cronut®, DKA, Cookie Shot & Frozen S\'mores. James Beard Award-winning chef.' },
+  { name:'Nom Wah Tea Parlor',      addr:'13 Doyers St',   cat:'Dim Sum · Tea',                  lat:40.7143, lng:-73.9975, walk:9,  note:'NYC\'s oldest dim sum parlor since 1920. Classic Chinatown atmosphere & freshly made dumplings.' },
+  { name:'Ten Ren\'s Tea Time',     addr:'75 Mott St',     cat:'Chinese Tea · Boba',             lat:40.7155, lng:-73.9979, walk:7,  note:'Traditional Taiwanese tea house. Wide selection of oolong, milk tea & bubble tea in Chinatown.' },
+  { name:'Kung Fu Tea',             addr:'59 Mott St',     cat:'Bubble Tea',                     lat:40.7163, lng:-73.9984, walk:5,  note:'Popular bubble tea chain with fresh-brewed teas, creamy milk teas & fruit teas. Quick & consistent.' },
+];
+
+/* ─── Markers ─── */
+const layers = { visited: [], nearby: [] };
+
+function buildMarker(place, type) {
+  const icon = type === 'visited' ? iconVisited : iconRec;
+  const m = L.marker([place.lat, place.lng], { icon })
+    .bindPopup(popup(type, place.name, place.addr, place.cat, place.note, place.walk), { maxWidth: 290, minWidth: 220 });
+  return m;
+}
+
+VISITED.forEach(p => layers.visited.push(buildMarker(p, 'visited')));
+RECS.forEach(p   => layers.nearby.push(buildMarker(p, 'nearby')));
+
+// Office marker
+const officeMarker = L.marker([40.71932, -74.00136], { icon: iconOffice, zIndexOffset: 1000 })
+  .bindPopup(popup('office', '377 Broadway (Office)', '377 Broadway, New York, NY 10013', 'Tribeca, Lower Manhattan', null, null), { maxWidth: 260 });
+
+function addAll() {
+  layers.visited.forEach(m => m.addTo(map));
+  layers.nearby.forEach(m  => m.addTo(map));
+  officeMarker.addTo(map);
+}
+addAll();
+
+document.getElementById('cnt-visited').textContent = VISITED.length;
+document.getElementById('cnt-recs').textContent    = RECS.length;
+
+/* ─── Filter ─── */
+function setFilter(f, btn) {
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+
+  if (f === 'all') {
+    layers.visited.forEach(m => { if (!map.hasLayer(m)) m.addTo(map); });
+    layers.nearby.forEach(m  => { if (!map.hasLayer(m)) m.addTo(map); });
+  } else if (f === 'visited') {
+    layers.visited.forEach(m => { if (!map.hasLayer(m)) m.addTo(map); });
+    layers.nearby.forEach(m  => { if (map.hasLayer(m))  map.removeLayer(m); });
+  } else {
+    layers.nearby.forEach(m  => { if (!map.hasLayer(m)) m.addTo(map); });
+    layers.visited.forEach(m => { if (map.hasLayer(m))  map.removeLayer(m); });
+  }
+}
+</script>
+</body>
+</html>
